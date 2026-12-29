@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ХПІ Асистент</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ecf1; font: 16px/1.4 system-ui, sans-serif; color: #1c2430; }
+  main { max-width: 480px; height: 100dvh; margin: auto; display: flex; flex-direction: column; background: #fff; }
+  header { padding: 12px 16px; background: #8c1d24; color: #fff; }
+  header b { display: block; font-size: 18px; }
+  header small { opacity: .9; }
+  #log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 85%; padding: 9px 12px; border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+  .bot { align-self: flex-start; background: #f0f2f5; }
+  .user { align-self: flex-end; background: #d6e6fb; }
+  .msg a { display: block; margin-top: 6px; color: #8c1d24; font-size: 14px; }
+  #buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; }
+  #buttons button { padding: 7px 12px; border: 1px solid #8c1d24; border-radius: 16px; background: #fff; color: #8c1d24; font: inherit; font-size: 15px; cursor: pointer; }
+  #buttons button:hover { background: #f8e9ea; }
+  form { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid #dde1e7; }
+  input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #8b93a0; border-radius: 8px; font: inherit; }
+  form button { padding: 0 16px; border: 0; border-radius: 8px; background: #8c1d24; color: #fff; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header><b>ХПІ Асистент</b><small>Вступ і навчання в НТУ «ХПІ» · навчальний прототип</small></header>
+  <div id="log" aria-live="polite"></div>
+  <div id="buttons"></div>
+  <form><input id="text" autocomplete="off" maxlength="500" placeholder="Напишіть повідомлення" aria-label="Повідомлення"><button>Надіслати</button></form>
+</main>
+<script>
+const log = document.getElementById("log"), buttons = document.getElementById("buttons"), input = document.getElementById("text");
+let session = null;
+
+function add(text, who, links = []) {
+  const box = document.createElement("div");
+  box.className = "msg " + who;
+  box.textContent = text;
+  for (const link of links) {
+    const a = document.createElement("a");
+    a.href = link.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Джерело: " + link.title;
+    box.append(a);
+  }
+  log.append(box);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function send(text) {
+  if (text) add(text, "user");
+  buttons.replaceChildren();
+  try {
+    const response = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({session, text})});
+    const data = await response.json();
+    session = data.session;
+    for (const reply of data.replies) add(reply.text, "bot", reply.links);
+    for (const label of data.buttons) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => send(label);
+      buttons.append(button);
+    }
+    log.scrollTop = log.scrollHeight;
+  } catch { add("Сервер недоступний. Перевірте, чи запущено python app.py.", "bot"); }
+}
+
+document.querySelector("form").onsubmit = event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  input.value = "";
+  if (text) send(text);
+};
+send("");
+</script>
+</body>
+</html>
